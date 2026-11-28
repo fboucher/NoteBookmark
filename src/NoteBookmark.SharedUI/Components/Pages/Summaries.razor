@@ -11,7 +11,7 @@
 
 <h1>Summaries</h1>
 
-<FluentDataGrid Id="postgrid" Items="@summaries">
+<FluentDataGrid Id="postgrid" Items="@summaries" RowSize="DataGridRowSize.Medium">
     <ChildContent>
         <TemplateColumn Width="100px">
             @if(!String.IsNullOrEmpty(context!.PublishedURL))

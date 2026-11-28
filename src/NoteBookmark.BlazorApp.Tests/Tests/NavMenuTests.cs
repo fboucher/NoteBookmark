@@ -63,4 +63,13 @@ public sealed class NavMenuTests : BunitContext
 
         cut.Markup.Should().Contain("href=\"feeds\"");
     }
+
+    [Fact]
+    public void NavMenu_IsCollapsedByDefault()
+    {
+        var cut = Render<NavMenu>();
+
+        var fluentNavMenu = cut.FindComponent<Microsoft.FluentUI.AspNetCore.Components.FluentNavMenu>();
+        fluentNavMenu.Instance.Expanded.Should().BeFalse();
+    }
 }
