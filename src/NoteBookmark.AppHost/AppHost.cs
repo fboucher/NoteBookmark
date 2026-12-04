@@ -1,7 +1,24 @@
 using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Projects;
+
+const string devKeycloakRealm = "notebookmark";
+const string devKeycloakClientId = "notebookmark";
+const string devKeycloakClientSecret = "dev-notebookmark-secret";
+
+static string? GetConfiguredValue(IConfiguration configuration, string key)
+{
+    var value = configuration[key]?.Trim();
+    if (string.IsNullOrWhiteSpace(value) ||
+        string.Equals(value, "KEY_HERE", StringComparison.OrdinalIgnoreCase))
+    {
+        return null;
+    }
+
+    return value;
+}
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -19,6 +36,10 @@ var aiApiKey = builder.Configuration["AppSettings:AiApiKey"]
 var aiBaseUrl = builder.Configuration["AppSettings:AiBaseUrl"] ?? string.Empty;
 var aiModelName = builder.Configuration["AppSettings:AiModelName"] ?? string.Empty;
 
+var configuredKeycloakAuthority = GetConfiguredValue(builder.Configuration, "Keycloak:Authority");
+var configuredKeycloakClientId = GetConfiguredValue(builder.Configuration, "Keycloak:ClientId");
+var configuredKeycloakClientSecret = GetConfiguredValue(builder.Configuration, "Keycloak:ClientSecret");
+
 // Load docker-compose environment
 var compose = builder.AddDockerComposeEnvironment("docker-env");
 
@@ -28,6 +49,10 @@ var keycloak = builder.AddKeycloak("keycloak", 8080)
 
 if (builder.Environment.IsDevelopment())
 {
+    var realmsPath = Path.Combine(builder.AppHostDirectory, "Realms");
+    keycloak = keycloak
+        .WithRealmImport(realmsPath)
+        .WithHttpHealthCheck($"/realms/{devKeycloakRealm}/.well-known/openid-configuration", endpointName: "http");
 
     var noteStorage = builder.AddAzureStorage("nb-storage");
 
@@ -53,7 +78,7 @@ if (builder.Environment.IsDevelopment())
                             service.ContainerName = "notebookmark-api";
                         });
 
-    builder.AddProject<NoteBookmark_BlazorApp>("blazor-app")
+    var blazorAppBuilder = builder.AddProject<NoteBookmark_BlazorApp>("blazor-app")
         .WithReference(api)
         .WithReference(tables)  // Server-side access to Azure Tables for unmasked settings
         .WithReference(keycloak)  // Reference Keycloak for authentication
@@ -64,10 +89,24 @@ if (builder.Environment.IsDevelopment())
         .WithEnvironment("AppSettings__AiApiKey", aiApiKey)
         .WithEnvironment("AppSettings__AiBaseUrl", aiBaseUrl)
         .WithEnvironment("AppSettings__AiModelName", aiModelName)
-        .PublishAsDockerComposeService((resource, service) =>
-        {
-            service.ContainerName = "notebookmark-blazor";
-        });
+        .WithEnvironment("Keycloak__ClientId", configuredKeycloakClientId ?? devKeycloakClientId)
+        .WithEnvironment("Keycloak__ClientSecret", configuredKeycloakClientSecret ?? devKeycloakClientSecret);
+
+    if (configuredKeycloakAuthority is not null)
+    {
+        blazorAppBuilder = blazorAppBuilder.WithEnvironment("Keycloak__Authority", configuredKeycloakAuthority);
+    }
+    else
+    {
+        blazorAppBuilder = blazorAppBuilder.WithEnvironment(
+            "Keycloak__Authority",
+            ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/{devKeycloakRealm}"));
+    }
+
+    blazorAppBuilder.PublishAsDockerComposeService((resource, service) =>
+    {
+        service.ContainerName = "notebookmark-blazor";
+    });
 }
 else
 {
@@ -94,18 +133,34 @@ else
                             service.ContainerName = "notebookmark-api";
                         });
 
-    builder.AddProject<NoteBookmark_BlazorApp>("blazor-app")
+    var blazorAppBuilder = builder.AddProject<NoteBookmark_BlazorApp>("blazor-app")
         .WithReference(api)
         .WithReference(tables)  // Server-side access to Azure Tables for unmasked settings
         .WaitFor(api)
         .WithExternalHttpEndpoints()
         .WithEnvironment("AppSettings__AiApiKey", aiApiKey)
         .WithEnvironment("AppSettings__AiBaseUrl", aiBaseUrl)
-        .WithEnvironment("AppSettings__AiModelName", aiModelName)
-        .PublishAsDockerComposeService((resource, service) =>
-        {
-            service.ContainerName = "notebookmark-blazor";
-        });
+        .WithEnvironment("AppSettings__AiModelName", aiModelName);
+
+    if (configuredKeycloakAuthority is not null)
+    {
+        blazorAppBuilder = blazorAppBuilder.WithEnvironment("Keycloak__Authority", configuredKeycloakAuthority);
+    }
+
+    if (configuredKeycloakClientId is not null)
+    {
+        blazorAppBuilder = blazorAppBuilder.WithEnvironment("Keycloak__ClientId", configuredKeycloakClientId);
+    }
+
+    if (configuredKeycloakClientSecret is not null)
+    {
+        blazorAppBuilder = blazorAppBuilder.WithEnvironment("Keycloak__ClientSecret", configuredKeycloakClientSecret);
+    }
+
+    blazorAppBuilder.PublishAsDockerComposeService((resource, service) =>
+    {
+        service.ContainerName = "notebookmark-blazor";
+    });
 }
 
 builder.Build().Run();
