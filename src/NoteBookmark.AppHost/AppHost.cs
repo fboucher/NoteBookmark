@@ -20,6 +20,12 @@ static string? GetConfiguredValue(IConfiguration configuration, string key)
     return value;
 }
 
+static EndpointReference GetKeycloakEndpoint(IResourceBuilder<KeycloakResource> keycloak)
+{
+    var https = keycloak.GetEndpoint("https");
+    return https.Exists ? https : keycloak.GetEndpoint("http");
+}
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 var parserUrl = builder.Configuration["Parser:BaseUrl"] 
@@ -52,7 +58,9 @@ if (builder.Environment.IsDevelopment())
     var realmsPath = Path.Combine(builder.AppHostDirectory, "Realms");
     keycloak = keycloak
         .WithRealmImport(realmsPath)
-        .WithHttpHealthCheck($"/realms/{devKeycloakRealm}/.well-known/openid-configuration", endpointName: "http");
+        .WithHttpHealthCheck(
+            () => GetKeycloakEndpoint(keycloak),
+            path: $"/realms/{devKeycloakRealm}/.well-known/openid-configuration");
 
     var noteStorage = builder.AddAzureStorage("nb-storage");
 
@@ -98,9 +106,12 @@ if (builder.Environment.IsDevelopment())
     }
     else
     {
-        blazorAppBuilder = blazorAppBuilder.WithEnvironment(
-            "Keycloak__Authority",
-            ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/{devKeycloakRealm}"));
+        blazorAppBuilder = blazorAppBuilder.WithEnvironment(context =>
+        {
+            var endpoint = GetKeycloakEndpoint(keycloak);
+            context.EnvironmentVariables["Keycloak__Authority"] =
+                ReferenceExpression.Create($"{endpoint}/realms/{devKeycloakRealm}");
+        });
     }
 
     blazorAppBuilder.PublishAsDockerComposeService((resource, service) =>
