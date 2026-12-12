@@ -10,7 +10,7 @@ using NoteBookmark.SharedUI;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddAzureTableClient("nb-tables");
+builder.AddAzureTableServiceClient("nb-tables");
 
 // Add HTTP client for API calls
 builder.Services.AddHttpClient<PostNoteClient>(client => 

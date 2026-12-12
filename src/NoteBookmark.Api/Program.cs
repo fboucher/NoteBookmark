@@ -4,8 +4,8 @@ using NoteBookmark.Api;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddAzureTableClient("nb-tables");
-builder.AddAzureBlobClient("nb-blobs");
+builder.AddAzureTableServiceClient("nb-tables");
+builder.AddAzureBlobServiceClient("nb-blobs");
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

@@ -1,7 +1,6 @@
 using Aspire.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
-using Projects;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -36,7 +35,7 @@ if (builder.Environment.IsDevelopment())
     var tables = noteStorage.AddTables("nb-tables");
     var blobs = noteStorage.AddBlobs("nb-blobs");
 
-    var apiBuilder = builder.AddProject<NoteBookmark_Api>("api")
+    var apiBuilder = builder.AddDotnetProject("api", "../NoteBookmark.Api/NoteBookmark.Api.csproj")
                         .WithReference(tables)
                         .WithReference(blobs)
                         .WaitFor(tables)
@@ -53,7 +52,7 @@ if (builder.Environment.IsDevelopment())
                             service.ContainerName = "notebookmark-api";
                         });
 
-    builder.AddProject<NoteBookmark_BlazorApp>("blazor-app")
+    builder.AddDotnetProject("blazor-app", "../NoteBookmark.BlazorApp/NoteBookmark.BlazorApp.csproj")
         .WithReference(api)
         .WithReference(tables)  // Server-side access to Azure Tables for unmasked settings
         .WithReference(keycloak)  // Reference Keycloak for authentication
@@ -77,7 +76,7 @@ else
     var tables = noteStorage.AddTables("nb-tables");
     var blobs = noteStorage.AddBlobs("nb-blobs");
 
-    var apiBuilder = builder.AddProject<NoteBookmark_Api>("api")
+    var apiBuilder = builder.AddDotnetProject("api", "../NoteBookmark.Api/NoteBookmark.Api.csproj")
                         .WithReference(tables)
                         .WithReference(blobs)
                         .WaitFor(tables)
@@ -94,7 +93,7 @@ else
                             service.ContainerName = "notebookmark-api";
                         });
 
-    builder.AddProject<NoteBookmark_BlazorApp>("blazor-app")
+    builder.AddDotnetProject("blazor-app", "../NoteBookmark.BlazorApp/NoteBookmark.BlazorApp.csproj")
         .WithReference(api)
         .WithReference(tables)  // Server-side access to Azure Tables for unmasked settings
         .WaitFor(api)
