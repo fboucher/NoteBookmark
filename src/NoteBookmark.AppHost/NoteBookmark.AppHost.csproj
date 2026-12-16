@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <IsAspireHost>true</IsAspireHost>
     <OutputType>Exe</OutputType>
     <UserSecretsId>0784f0a9-b1e6-4e65-8d31-00f1369f6d75</UserSecretsId>
   </PropertyGroup>
