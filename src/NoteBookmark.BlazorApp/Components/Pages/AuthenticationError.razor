@@ -1,0 +1,107 @@
+@page "/authentication/error"
+@attribute [AllowAnonymous]
+@using Microsoft.AspNetCore.Authorization
+@using NoteBookmark.BlazorApp.Authentication
+
+<PageTitle>@PageHeading - NoteBookmark</PageTitle>
+
+<div style="max-width: 640px; margin: 3rem auto; padding: 0 1rem;">
+    <FluentCard style="padding: 2rem;">
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="16">
+            <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="12" VerticalAlignment="VerticalAlignment.Center">
+                <FluentIcon Value="@(new Icons.Regular.Size24.ShieldError())" Color="Color.Error" />
+                <FluentLabel Typo="Typography.PageTitle">@PageHeading</FluentLabel>
+            </FluentStack>
+
+            <FluentMessageBar Intent="MessageIntent.Warning" AllowDismiss="false">
+                @SummaryMessage
+            </FluentMessageBar>
+
+            @if (IsNotConfigured)
+            {
+                <p>
+                    NoteBookmark requires valid <code>Keycloak:Authority</code>, <code>Keycloak:ClientId</code>, and
+                    <code>Keycloak:ClientSecret</code> settings before signing in.
+                </p>
+                <ul>
+                    <li>
+                        <strong>Local development with Aspire:</strong> Run <code>aspire run src/NoteBookmark.AppHost</code>
+                        (or <code>dotnet run --project src/NoteBookmark.AppHost</code>) to automatically provision a local
+                        Keycloak realm and dev user.
+                    </li>
+                    <li>
+                        <strong>Manual / custom setup:</strong> Configure the <code>Keycloak</code> section via user secrets
+                        or environment variables following <code>docs/keycloak-setup.md</code>.
+                    </li>
+                </ul>
+            }
+            else if (IsUnreachable)
+            {
+                <p>
+                    The Keycloak authentication server could not be reached. If you just started the app, Keycloak may
+                    still be finishing startup or importing its realm.
+                </p>
+                <ul>
+                    <li>Wait a few seconds and click <strong>Try Again</strong>.</li>
+                    <li>
+                        If the problem continues, verify that Keycloak is running and check
+                        <code>docs/keycloak-setup.md</code> for configuration details.
+                    </li>
+                </ul>
+            }
+            else
+            {
+                <p>
+                    An error occurred while communicating with the identity provider. Please try signing in again or
+                    review <code>docs/keycloak-setup.md</code> if the issue persists.
+                </p>
+            }
+
+            <FluentStack Orientation="Orientation.Horizontal" HorizontalGap="12" style="margin-top: 0.5rem;">
+                <a href="@RetryLoginUrl" style="text-decoration: none;">
+                    <FluentButton Appearance="Appearance.Accent" IconStart="@(new Icons.Regular.Size16.ArrowClockwise())">
+                        Try Again
+                    </FluentButton>
+                </a>
+                <a href="/" style="text-decoration: none;">
+                    <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size16.Home())">
+                        Return Home
+                    </FluentButton>
+                </a>
+            </FluentStack>
+        </FluentStack>
+    </FluentCard>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "reason")]
+    public string? Reason { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private bool IsNotConfigured =>
+        string.Equals(Reason, AuthenticationErrorReasons.NotConfigured, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsUnreachable =>
+        string.Equals(Reason, AuthenticationErrorReasons.Unreachable, StringComparison.OrdinalIgnoreCase);
+
+    private string PageHeading =>
+        IsNotConfigured ? "Authentication Is Not Configured" :
+        IsUnreachable ? "Authentication Server Unreachable" :
+        "Sign-In Failed";
+
+    private string SummaryMessage =>
+        IsNotConfigured ? "Keycloak authentication settings are missing or still using placeholder values." :
+        IsUnreachable ? "Unable to reach the Keycloak authentication server. It may still be starting up." :
+        "We couldn't complete your sign-in request.";
+
+    private string RetryLoginUrl
+    {
+        get
+        {
+            var safeReturnUrl = AuthenticationEndpointHandlers.SanitizeReturnUrl(ReturnUrl);
+            return $"/authentication/login?returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
+        }
+    }
+}

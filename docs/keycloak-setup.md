@@ -1,8 +1,15 @@
 # Keycloak Realm Setup For NoteBookmark
 
-This file explains only how to configure Keycloak for NoteBookmark.
+This file explains how to configure Keycloak for NoteBookmark.
 
-If you do not have a Keycloak server yet, use [`docs/keycloak-container-setup.md`](keycloak-container-setup.md) first.
+> **Local Development with Aspire**: When running `aspire run src/NoteBookmark.AppHost` (or `dotnet run --project src/NoteBookmark.AppHost`) in `Development`, Aspire automatically imports `src/NoteBookmark.AppHost/Realms/notebookmark-realm.json` into a local Keycloak container and forwards the Keycloak configuration to `blazor-app`. You can sign in immediately with the seeded dev account:
+> - **Username**: `dev`
+> - **Password**: `dev`
+> - **Email**: `dev@notebookmark.local`
+>
+> To override these dev defaults, set `Keycloak:Authority`, `Keycloak:ClientId`, and `Keycloak:ClientSecret` via user secrets in `src/NoteBookmark.AppHost` (`dotnet user-secrets set "Keycloak:ClientSecret" "<your-secret>" --project src/NoteBookmark.AppHost`) or via environment variables (`Keycloak__Authority`, `Keycloak__ClientId`, `Keycloak__ClientSecret`). Non-Development environments never import the dev realm or use the dev client secret.
+
+If you are setting up Keycloak manually (for Docker Compose or production) and do not have a Keycloak server yet, use [`docs/keycloak-container-setup.md`](keycloak-container-setup.md) first.
 
 ## Official References
 

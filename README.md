@@ -29,8 +29,18 @@ The Android app brings your posts, notes and reader with you, even offline:
 Run locally with Aspire:
 
 ```bash
+aspire run src/NoteBookmark.AppHost
+# or
 dotnet run --project src/NoteBookmark.AppHost
 ```
+
+In Development, Aspire automatically provisions a local Keycloak container with the `notebookmark` realm, the `notebookmark` OIDC client, and a seeded development user so you can sign in immediately after cloning:
+
+- **Username**: `dev`
+- **Password**: `dev`
+- **Email**: `dev@notebookmark.local`
+
+To override the local Keycloak settings (for example, to point at your own Keycloak instance), configure `Keycloak:Authority`, `Keycloak:ClientId`, and `Keycloak:ClientSecret` via `dotnet user-secrets` in `src/NoteBookmark.AppHost` or environment variables (`Keycloak__Authority`, `Keycloak__ClientId`, `Keycloak__ClientSecret`). See [docs/keycloak-setup.md](/docs/keycloak-setup.md) for details.
 
 ## How to deploy Your own NoteBookmark
 

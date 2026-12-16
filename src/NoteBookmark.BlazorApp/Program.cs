@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.FluentUI.AspNetCore.Components;
 using NoteBookmark.AIServices;
 using NoteBookmark.BlazorApp;
+using NoteBookmark.BlazorApp.Authentication;
 using NoteBookmark.BlazorApp.Components;
 using NoteBookmark.SharedUI;
 
@@ -149,6 +150,17 @@ builder.Services.AddAuthentication(options =>
             {
                 context.ProtocolMessage.IdTokenHint = idToken;
             }
+        },
+        OnRemoteFailure = context =>
+        {
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("NoteBookmark.BlazorApp.Authentication");
+            logger.LogError(context.Failure, "OpenID Connect remote authentication failure.");
+
+            context.Response.Redirect(AuthenticationEndpointHandlers.BuildErrorRedirectUrl(AuthenticationErrorReasons.RemoteFailure));
+            context.HandleResponse();
+            return Task.CompletedTask;
         }
     };
 });
@@ -164,6 +176,12 @@ builder.Services.AddFluentUIComponents();
 
 var app = builder.Build();
 app.MapDefaultEndpoints();
+
+var keycloakValidation = KeycloakConfigurationValidator.Validate(app.Configuration);
+if (!keycloakValidation.IsValid)
+{
+    app.Logger.LogWarning("{Message}", keycloakValidation.ErrorMessage);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -186,23 +204,17 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(NoteBookmark.SharedUI.PostNoteClient).Assembly);
 
 // Authentication endpoints
-app.MapGet("/authentication/login", async (HttpContext context, string? returnUrl) =>
-{
-    var authProperties = new AuthenticationProperties
-    {
-        RedirectUri = returnUrl ?? "/"
-    };
-    await context.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme, authProperties);
-});
+app.MapGet("/authentication/login", (HttpContext context, IConfiguration configuration, ILoggerFactory loggerFactory, string? returnUrl) =>
+    AuthenticationEndpointHandlers.HandleLoginAsync(
+        context,
+        configuration,
+        loggerFactory.CreateLogger("NoteBookmark.BlazorApp.Authentication"),
+        returnUrl));
 
-app.MapGet("/authentication/logout", async (HttpContext context) =>
-{
-    var authProperties = new AuthenticationProperties
-    {
-        RedirectUri = "/"
-    };
-    await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-    await context.SignOutAsync(OpenIdConnectDefaults.AuthenticationScheme, authProperties);
-});
+app.MapGet("/authentication/logout", (HttpContext context, IConfiguration configuration, ILoggerFactory loggerFactory) =>
+    AuthenticationEndpointHandlers.HandleLogoutAsync(
+        context,
+        configuration,
+        loggerFactory.CreateLogger("NoteBookmark.BlazorApp.Authentication")));
 
 app.Run();
